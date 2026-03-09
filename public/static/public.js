@@ -5,36 +5,40 @@ async function init() {
     if (!slug) { showNotFound(); return; }
 
     try {
-        const res = await fetch(`/api/collections/${slug}`);
-        if (!res.ok) { showNotFound(); return; }
-        const data = await res.json();
-        if (data.error) { showNotFound(); return; }
-        renderCollection(data);
-    } catch (e) {
+        const r = await fetch(`/api/collections/${slug}`);
+        if (!r.ok) { showNotFound(); return; }
+        const d = await r.json();
+        if (d.error) { showNotFound(); return; }
+        render(d);
+    } catch {
         showNotFound();
     }
 }
 
 function showNotFound() {
-    document.getElementById('public-loading').style.display = 'none';
-    document.getElementById('public-notfound').style.display = 'flex';
+    document.getElementById('pub-loading').style.display = 'none';
+    document.getElementById('pub-notfound').style.display = 'flex';
 }
 
-function renderCollection(col) {
-    document.getElementById('public-loading').style.display = 'none';
+function render(col) {
+    document.getElementById('pub-loading').style.display = 'none';
 
-    // Update page title and meta
+    // Page title & meta
     document.title = `${col.title} — LinkDrop`;
-    const metaTitle = document.querySelector('meta[property="og:title"]');
-    if (metaTitle) metaTitle.content = col.title + ' — LinkDrop';
+    const ogTitle = document.querySelector('meta[property="og:title"]');
+    if (ogTitle) ogTitle.content = col.title + ' — LinkDrop';
 
-    // Apply accent color as CSS variable
-    const accentColor = col.accentColor || '#8b6e4e';
-    document.documentElement.style.setProperty('--accent', accentColor);
-    document.documentElement.style.setProperty('--accent2', adjustColor(accentColor, 20));
-    document.documentElement.style.setProperty('--accent3', adjustColor(accentColor, 50));
-    document.documentElement.style.setProperty('--glow', accentColor + '1a');
-    document.documentElement.style.setProperty('--shadow', accentColor + '2e');
+    // Accent color
+    const accent = col.accentColor || '#6366f1';
+    document.documentElement.style.setProperty('--pub-accent', accent);
+    // Tint accent-bg using accent
+    try {
+        const r = parseInt(accent.slice(1,3),16);
+        const g = parseInt(accent.slice(3,5),16);
+        const b = parseInt(accent.slice(5,7),16);
+        document.documentElement.style.setProperty('--accent-bg', `rgba(${r},${g},${b},.09)`);
+        document.documentElement.style.setProperty('--accent-bg2', `rgba(${r},${g},${b},.15)`);
+    } catch {}
 
     // Hero
     document.getElementById('pub-cover').textContent = col.coverEmoji || '🎵';
@@ -47,54 +51,37 @@ function renderCollection(col) {
     }
 
     // Links
-    const linksContainer = document.getElementById('pub-links');
-    const sorted = [...(col.links || [])].sort((a, b) => (a.order || 0) - (b.order || 0));
+    const container = document.getElementById('pub-links');
+    const sorted = [...(col.links || [])].sort((a,b) => (a.order||0) - (b.order||0));
 
     sorted.forEach((link, idx) => {
         if (!link.url) return;
-
         const card = document.createElement('a');
-        card.className = 'public-link-card';
-        card.href = link.url;
-        card.target = '_blank';
-        card.rel = 'noopener noreferrer';
+        card.className = 'pub-link-card';
+        card.href      = link.url;
+        card.target    = '_blank';
+        card.rel       = 'noopener noreferrer';
         card.innerHTML = `
             <div class="pub-link-num">${idx + 1}</div>
             <div class="pub-link-info">
-                <div class="pub-link-title">${escHtml(link.title || link.url)}</div>
-                ${link.description ? `<div class="pub-link-desc">${escHtml(link.description)}</div>` : ''}
+                <div class="pub-link-title">${esc(link.title || link.url)}</div>
+                ${link.description ? `<div class="pub-link-desc">${esc(link.description)}</div>` : ''}
             </div>
             <i class="fa-solid fa-arrow-right pub-link-arrow"></i>
         `;
-
-        // Click effect
-        card.addEventListener('click', e => {
+        card.addEventListener('click', () => {
             card.style.transform = 'scale(0.97)';
-            setTimeout(() => { card.style.transform = ''; }, 200);
+            setTimeout(() => { card.style.transform = ''; }, 180);
         });
-
-        linksContainer.appendChild(card);
+        container.appendChild(card);
     });
 
     // Show content
-    document.getElementById('public-content').style.display = 'flex';
+    document.getElementById('pub-content').style.display = 'flex';
 }
 
-// Lighten/darken color by amount
-function adjustColor(hex, amount) {
-    try {
-        const r = parseInt(hex.slice(1,3),16);
-        const g = parseInt(hex.slice(3,5),16);
-        const b = parseInt(hex.slice(5,7),16);
-        const nr = Math.min(255, r + amount);
-        const ng = Math.min(255, g + amount);
-        const nb = Math.min(255, b + amount);
-        return '#' + [nr,ng,nb].map(v => v.toString(16).padStart(2,'0')).join('');
-    } catch { return hex; }
-}
-
-function escHtml(str) {
-    return String(str||'')
+function esc(s) {
+    return String(s||'')
         .replace(/&/g,'&amp;')
         .replace(/</g,'&lt;')
         .replace(/>/g,'&gt;')
